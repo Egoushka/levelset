@@ -19,8 +19,7 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build -c Release
-      # The dogfood test loads Levelset in Chromium, so the browser must be installed.
-      - run: pwsh tests/Levelset.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+      # The dogfood test drives the Chrome already on the runner image over CDP; nothing is downloaded.
       - run: dotnet test -c Release --no-build
   # The Action runs against Levelset itself, started on the runner: the end-to-end path users get.
   action:

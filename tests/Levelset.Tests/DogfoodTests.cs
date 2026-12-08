@@ -16,7 +16,7 @@ public class DogfoodTests(Xunit.Abstractions.ITestOutputHelper output)
         {
             var address = app.Urls.First();
             using var fetcher = new GuardedFetcher(new FetcherOptions { AllowPrivate = true });
-            var scanner = new Scanner(fetcher, new PlaywrightBrowserProbe());
+            var scanner = new Scanner(fetcher, new CdpBrowserProbe());
             var report = await scanner.ScanAsync(new Uri(address + "/"), new ScanOptions { AllowPrivate = true });
 
             output.WriteLine(System.Text.Json.JsonSerializer.Serialize(report));

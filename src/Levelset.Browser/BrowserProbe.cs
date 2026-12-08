@@ -2,16 +2,15 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Playwright;
 
 namespace Levelset.Browser;
 
 public sealed class BrowserOptions
 {
-    /// <summary>A Chrome or Chromium binary; defaults to LEVELSET_CHROME_PATH, else Playwright's own download.</summary>
+    /// <summary>A Chrome or Chromium binary; defaults to LEVELSET_CHROME_PATH, else the first one found on PATH or in its usual install folder.</summary>
     public string? ExecutablePath { get; init; } = Environment.GetEnvironmentVariable("LEVELSET_CHROME_PATH");
 
-    /// <summary>"chrome" uses the installed stable Chrome; defaults to LEVELSET_CHROME_CHANNEL.</summary>
+    /// <summary>"chrome" prefers the installed stable Chrome; defaults to LEVELSET_CHROME_CHANNEL.</summary>
     public string? Channel { get; init; } = Environment.GetEnvironmentVariable("LEVELSET_CHROME_CHANNEL");
 
     public int PageBudgetSeconds { get; init; } = 15;
@@ -20,9 +19,10 @@ public sealed class BrowserOptions
 
 /// <summary>
 /// Loads a page in headless Chrome with the recorder shim injected first. Nothing on the page is clicked, typed
-/// into or submitted, and no tool is executed. One browser per probe, closed after use.
+/// into or submitted, and no tool is executed. One browser per probe, closed after use. Talks Chrome DevTools
+/// Protocol directly; no browser is downloaded, a Chrome or Chromium already on the machine is used.
 /// </summary>
-public sealed class PlaywrightBrowserProbe(BrowserOptions? options = null) : IBrowserProbe
+public sealed class CdpBrowserProbe(BrowserOptions? options = null) : IBrowserProbe
 {
     private static readonly string Shim = Resource("recorder.js");
     private static readonly string Collect = Resource("collect.js");
@@ -30,42 +30,95 @@ public sealed class PlaywrightBrowserProbe(BrowserOptions? options = null) : IBr
 
     public async Task<BrowserResult> ProbeAsync(Uri url, bool allowPrivate, CancellationToken ct)
     {
+        ChromeProcess? chrome = null;
         try
         {
-            using var playwright = await Playwright.CreateAsync();
-            await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+            chrome = await ChromeProcess.LaunchAsync(_options, ct);
+            await using var cdp = await CdpConnection.ConnectAsync(chrome.WebSocketUrl, ct);
+            var version = (await cdp.SendAsync("Browser.getVersion", null, null, ct))["product"]!.ToString();
+
+            var created = await cdp.SendAsync("Target.createTarget", new JsonObject { ["url"] = "about:blank" }, null, ct);
+            var targetId = created["targetId"]!.ToString();
+            var attached = await cdp.SendAsync("Target.attachToTarget", new JsonObject { ["targetId"] = targetId, ["flatten"] = true }, null, ct);
+            var session = attached["sessionId"]!.ToString();
+
+            var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            cdp.OnEvent += (method, args, sid) =>
             {
-                Headless = true,
-                Channel = _options.Channel,
-                ExecutablePath = _options.ExecutablePath,
-                Args = ["--no-sandbox", "--disable-dev-shm-usage"],
-            });
-            await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
-            {
-                AcceptDownloads = false,
-                ServiceWorkers = ServiceWorkerPolicy.Block,
-                UserAgent = "Levelset/1 (+https://levelset.hrabovskyi.online/about)",
-            });
-            await context.AddInitScriptAsync(Shim);
-            await context.RouteAsync("**/*", async route =>
-            {
-                if (await Allowed(route.Request.Url, allowPrivate)) await route.ContinueAsync();
-                else await route.AbortAsync("blockedbyclient");
-            });
-            var page = await context.NewPageAsync();
-            page.Dialog += (_, d) => _ = d.DismissAsync();
-            page.Popup += (_, popup) => _ = popup.CloseAsync();
-            var budget = _options.PageBudgetSeconds * 1000;
-            await page.GotoAsync(url.ToString(), new PageGotoOptions { WaitUntil = WaitUntilState.Load, Timeout = budget });
-            try { await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new PageWaitForLoadStateOptions { Timeout = 5000 }); }
-            catch (TimeoutException) { /* a page that never idles is still read */ }
+                switch (method)
+                {
+                    case "Fetch.requestPaused" when sid == session:
+                        _ = DecideAsync(cdp, session, args, allowPrivate, ct);
+                        break;
+                    case "Page.javascriptDialogOpening" when sid == session:
+                        _ = cdp.TrySendAsync("Page.handleJavaScriptDialog", new JsonObject { ["accept"] = false }, session, ct);
+                        break;
+                    case "Page.loadEventFired" when sid == session:
+                        loaded.TrySetResult();
+                        break;
+                    case "Page.lifecycleEvent" when sid == session && args["name"]?.ToString() == "networkIdle":
+                        idle.TrySetResult();
+                        break;
+                    case "Target.targetCreated":
+                        var info = args["targetInfo"];
+                        var newId = info?["targetId"]?.GetValue<string>();
+                        if (newId != targetId && info?["type"]?.GetValue<string>() == "page")
+                            _ = cdp.TrySendAsync("Target.closeTarget", new JsonObject { ["targetId"] = newId }, null, ct);
+                        break;
+                }
+            };
+
+            await cdp.SendAsync("Target.setDiscoverTargets", new JsonObject { ["discover"] = true }, null, ct);
+            await cdp.SendAsync("Browser.setDownloadBehavior", new JsonObject { ["behavior"] = "deny" }, null, ct);
+            await cdp.SendAsync("Page.enable", null, session, ct);
+            await cdp.SendAsync("Page.setLifecycleEventsEnabled", new JsonObject { ["enabled"] = true }, session, ct);
+            await cdp.SendAsync("Network.enable", null, session, ct);
+            await cdp.SendAsync("Network.setBypassServiceWorker", new JsonObject { ["bypass"] = true }, session, ct);
+            await cdp.SendAsync("Network.setUserAgentOverride",
+                new JsonObject { ["userAgent"] = "Levelset/1 (+https://levelset.hrabovskyi.online/about)" }, session, ct);
+            await cdp.SendAsync("Fetch.enable", new JsonObject { ["patterns"] = new JsonArray(new JsonObject { ["urlPattern"] = "*" }) }, session, ct);
+            await cdp.SendAsync("Page.addScriptToEvaluateOnNewDocument", new JsonObject { ["source"] = Shim }, session, ct);
+
+            var budget = TimeSpan.FromSeconds(_options.PageBudgetSeconds);
+            var nav = await cdp.SendAsync("Page.navigate", new JsonObject { ["url"] = url.ToString() }, session, ct);
+            if (nav["errorText"]?.ToString() is { Length: > 0 } navError) return Failed(navError);
+            if (await Task.WhenAny(loaded.Task, Task.Delay(budget, ct)) != loaded.Task)
+                return Failed($"Timeout {_options.PageBudgetSeconds * 1000}ms exceeded.");
+            await Task.WhenAny(idle.Task, Task.Delay(5000, ct)); // a page that never idles is still read
             await Task.Delay(_options.SettleMilliseconds, ct);
-            var json = await page.EvaluateAsync<string>(Collect);
-            return Parse(json, browser.Version);
+
+            var eval = await cdp.SendAsync("Runtime.evaluate",
+                new JsonObject { ["expression"] = "(" + Collect + ")()", ["returnByValue"] = true }, session, ct);
+            if (eval["exceptionDetails"] is { } ex) return Failed(ex["text"]?.ToString() ?? "evaluation failed");
+            return Parse(eval["result"]!["value"]!.ToString(), version);
         }
-        catch (Exception e) when (e is PlaywrightException or TimeoutException or InvalidOperationException)
+        catch (Exception e) when (e is CdpException or InvalidOperationException or System.ComponentModel.Win32Exception
+                                      or System.Net.WebSockets.WebSocketException or IOException or TimeoutException)
         {
-            return new BrowserResult("none", null, [], false, 0, FirstLine(e.Message));
+            return Failed(e.Message);
+        }
+        finally
+        {
+            chrome?.Dispose();
+        }
+    }
+
+    private static BrowserResult Failed(string message) => new("none", null, [], false, 0, FirstLine(message));
+
+    private static async Task DecideAsync(CdpConnection cdp, string session, JsonNode args, bool allowPrivate, CancellationToken ct)
+    {
+        var id = args["requestId"]!.ToString();
+        try
+        {
+            if (await Allowed(args["request"]!["url"]!.ToString(), allowPrivate))
+                await cdp.SendAsync("Fetch.continueRequest", new JsonObject { ["requestId"] = id }, session, ct);
+            else
+                await cdp.SendAsync("Fetch.failRequest", new JsonObject { ["requestId"] = id, ["errorReason"] = "BlockedByClient" }, session, ct);
+        }
+        catch (Exception e) when (e is CdpException or InvalidOperationException or System.Net.WebSockets.WebSocketException or OperationCanceledException)
+        {
+            // the page or browser is already gone
         }
     }
 
