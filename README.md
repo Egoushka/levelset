@@ -9,6 +9,25 @@ sends a payment.
 
 Docs: <https://hrabovskyi.online/projects/levelset/docs/>
 
+## Install
+
+```
+curl -fsSL https://github.com/Egoushka/levelset/releases/latest/download/install.sh | sh
+```
+
+The script picks the archive for your OS and CPU from the latest release, checks its sha256 and puts `levelset` in
+`~/.local/bin` (`INSTALL_DIR` changes that, `VERSION=v0.1.0` pins a release).
+
+First run:
+
+```
+levelset check https://example.com --no-browser
+levelset --version
+```
+
+Something wrong? `levelset doctor` prints a redacted report (version, platform, which settings are set, checks) to
+paste into an issue. It sends nothing anywhere.
+
 ## Use it
 
 Web page and API (run `dotnet run --project src/Levelset.Web`):

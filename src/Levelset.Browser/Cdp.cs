@@ -168,7 +168,7 @@ internal sealed partial class ChromeProcess : IDisposable
         }
     }
 
-    private static string? Find(BrowserOptions o)
+    internal static string? Find(BrowserOptions o)
     {
         if (!string.IsNullOrWhiteSpace(o.ExecutablePath)) return o.ExecutablePath;
         var names = o.Channel == "chrome" ? PathNames.Where(n => n.StartsWith("google-chrome") || n.StartsWith("chrome")) : PathNames;
