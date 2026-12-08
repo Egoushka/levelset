@@ -90,7 +90,8 @@ internal sealed class CdpConnection : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync();
-        try { await _reader.WaitAsync(TimeSpan.FromSeconds(2)); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
+        // derive: a reader that has not ended after the socket closed is stuck; give it a moment, then move on
+    try { await _reader.WaitAsync(TimeSpan.FromSeconds(2)); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
         _ws.Dispose();
         _stop.Dispose();
     }
@@ -146,7 +147,8 @@ internal sealed partial class ChromeProcess : IDisposable
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            // derive: Chrome prints its DevTools URL within moments of start; a launch with none is hung
+    timeout.CancelAfter(TimeSpan.FromSeconds(20));
             while (true)
             {
                 var line = await process.StandardError.ReadLineAsync(timeout.Token)
