@@ -48,7 +48,7 @@ internal sealed class CdpConnection : IAsyncDisposable
     public async Task TrySendAsync(string method, JsonObject? args, string? session, CancellationToken ct)
     {
         try { await SendAsync(method, args, session, ct); }
-        catch (Exception e) when (e is CdpException or WebSocketException or OperationCanceledException or InvalidOperationException) { }
+        catch (Exception e) when (e is CdpException or WebSocketException or OperationCanceledException or InvalidOperationException) { /* best effort: the connection is already gone */ }
     }
 
     private async Task ReadLoop()
@@ -80,7 +80,7 @@ internal sealed class CdpConnection : IAsyncDisposable
                 }
             }
         }
-        catch (Exception e) when (e is WebSocketException or OperationCanceledException or JsonException) { }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or JsonException) { /* reader ends when the socket closes or a frame is not JSON */ }
         finally
         {
             foreach (var p in _pending.Values) p.TrySetException(new CdpException("Target closed"));
@@ -91,7 +91,7 @@ internal sealed class CdpConnection : IAsyncDisposable
     {
         await _stop.CancelAsync();
         // derive: a reader that has not ended after the socket closed is stuck; give it a moment, then move on
-        try { await _reader.WaitAsync(TimeSpan.FromSeconds(2)); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
+        try { await _reader.WaitAsync(TimeSpan.FromSeconds(2)); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { /* a stuck reader must not block disposal */ }
         _ws.Dispose();
         _stop.Dispose();
     }
@@ -187,9 +187,9 @@ internal sealed partial class ChromeProcess : IDisposable
 
     private static void Kill(Process p, string profile)
     {
-        try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+        try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { /* the process already exited */ }
         p.Dispose();
-        try { Directory.Delete(profile, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try { Directory.Delete(profile, recursive: true); } catch (IOException) { /* throwaway profile; a locked file is left to the OS temp cleanup */ } catch (UnauthorizedAccessException) { /* same */ }
     }
 
     [GeneratedRegex(@"DevTools listening on (ws://\S+)")]
