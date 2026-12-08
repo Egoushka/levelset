@@ -91,7 +91,7 @@ internal sealed class CdpConnection : IAsyncDisposable
     {
         await _stop.CancelAsync();
         // derive: a reader that has not ended after the socket closed is stuck; give it a moment, then move on
-    try { await _reader.WaitAsync(TimeSpan.FromSeconds(2)); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
+        try { await _reader.WaitAsync(TimeSpan.FromSeconds(2)); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
         _ws.Dispose();
         _stop.Dispose();
     }
