@@ -1,0 +1,20 @@
+# README system (Egoushka/ci readme-kit): the banner, the promise line and the demo are drawn from this file.
+name = "levelset"
+promise = "Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding."
+kind = "tool"
+tags = ["C# / .NET 10", "CLI", "GitHub Action", "HTTP API", "MCP server"]
+
+# Recorded after `dotnet build src/Levelset.Cli -c Release -o out`, with LEVELSET_CHROME_PATH pointing at a Chromium
+# for the second step's WebMCP check.
+[demo]
+title = "levelset check: a bare page, then a site with WebMCP tools"
+cols = 76
+
+[[demo.step]]
+cmd = "out/levelset check https://example.com --no-browser --format text"
+
+[[demo.step]]
+cmd = "out/levelset check https://hrabovskyi.online/ --format text"
+
+[quickstart]
+image = "mcr.microsoft.com/dotnet/sdk:10.0"

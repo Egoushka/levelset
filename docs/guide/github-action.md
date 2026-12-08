@@ -10,7 +10,7 @@ The Action builds Levelset inside your runner and checks your site there. Privat
 ## Check a deployed site
 
 ```yaml
-- uses: Egoushka/levelset@v1
+- uses: Egoushka/levelset@main
   with:
     url: https://example.com/
     fail-below: 75
@@ -21,7 +21,7 @@ The Action builds Levelset inside your runner and checks your site there. Privat
 Give a `start-command` that starts the site in the background. The Action waits until the `url` answers.
 
 ```yaml
-- uses: Egoushka/levelset@v1
+- uses: Egoushka/levelset@main
   with:
     url: http://127.0.0.1:5080/
     start-command: dotnet run --project src/MySite --urls http://127.0.0.1:5080

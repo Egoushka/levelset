@@ -1,24 +1,72 @@
-# Levelset
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banner-dark.svg">
+  <img alt="levelset: Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding." src=".github/readme/banner-light.svg" width="100%">
+</picture>
 
-> Paste a URL, get a score out of 100 for how ready the site is for AI agents, with a fix for every finding.
+<p>
+  <a href="https://github.com/Egoushka/levelset/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Egoushka/levelset/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE.md"><img alt="Licence: FSL-1.1-ALv2" src="https://img.shields.io/badge/licence-FSL--1.1--ALv2-5f5a51"></a>
+</p>
+
+Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding.
+
+**Status: no release yet.** There is no tag, package or hosted instance; you build it from source, and the GitHub
+Action runs from `main`.
 
 Levelset checks the things agents run into: WebMCP tools, MCP servers, x402 payment challenges, `llms.txt`,
 `robots.txt`, markdown negotiation and basic hygiene. Every finding carries an ID, a severity, a link to the spec
 it comes from and a copy-paste fix. The checker reads descriptors only: it never runs a tool, submits a form or
 sends a payment.
 
-Docs: <https://hrabovskyi.online/projects/levelset/docs/>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/demo-dark.svg">
+  <img alt="Terminal recording: levelset check: a bare page, then a site with WebMCP tools" src=".github/readme/demo-light.svg">
+</picture>
 
-## Use it
+<sub>Two real runs of the CLI from <code>main</code>: example.com without the browser check, then hrabovskyi.online
+with Chromium, whose WebMCP tools are scored too. Each line under the score is a fix and the points it adds.</sub>
 
-Web page and API (run `dotnet run --project src/Levelset.Web`):
+## Quickstart
 
+You need the .NET 10 SDK and git. This builds the CLI and checks example.com without a browser; no account, no token.
+
+```sh
+git clone --depth 1 https://github.com/Egoushka/levelset && cd levelset
+dotnet build src/Levelset.Cli -c Release -o out
+out/levelset check https://example.com --no-browser --format text
 ```
+
+Drop `--no-browser` to add the WebMCP check: it needs a Chrome or Chromium on the machine
+(`LEVELSET_CHROME_PATH` points at one). Without `--format text`, piped output is the agent JSON described below.
+
+### Web page, API and MCP server
+
+`dotnet run --project src/Levelset.Web` serves the check page and these endpoints:
+
+```text
 GET /api/v1/check?url=https://example.com      # JSON, schema levelset/v1
 POST /mcp                                      # MCP, tool check_site(url)
 ```
 
-The report:
+## What it does
+
+- **Scores five categories.** WebMCP, MCP, x402, discovery and hygiene, each out of 100, weighted into one total
+  ([How it scores](#how-it-scores)).
+- **Gives a fix per finding.** A copy-paste snippet, the spec it comes from, the points it adds, and a prompt a coding
+  agent can apply ([Fixes an agent can apply](#fixes-an-agent-can-apply)).
+- **Runs where your site is.** A CLI, a web page with an API and an MCP tool, and a GitHub Action that gates a pull
+  request on a score or on new findings against a baseline.
+
+## What it does not do
+
+- It never runs a tool, submits a form or sends a payment: it reads descriptors only.
+- It does not sign in: it has no cookie or header option, so a page behind a login is scored as an anonymous agent
+  sees it.
+- It is not hosted anywhere today: no public instance, no account.
+
+## The report
+
+`GET /api/v1/check` and `--json <file>` return:
 
 ```json
 { "schema": "levelset/v1", "url": "...", "score": 78, "grade": "B",
@@ -77,10 +125,12 @@ browser blocks the same addresses and downloads. The hosted service refuses loca
 ## GitHub Action
 
 Runs the engine inside your runner, so private and localhost sites are free and nothing leaves your CI. No account
-and no token.
+and no token. There is no release tag yet, so the Action runs from `main`; pin a commit SHA if you want it to hold
+still.
+
 
 ```yaml
-- uses: Egoushka/levelset@v1
+- uses: Egoushka/levelset@main
   with:
     url: http://127.0.0.1:5080/
     start-command: dotnet run --project src/MySite --urls http://127.0.0.1:5080
@@ -96,6 +146,8 @@ posts one comment with the new and fixed findings (it needs `pull-requests: writ
 job summary). The WebMCP check uses the Chrome on the runner; set `browser: none` to skip it. The same thing runs
 locally as `dotnet run --project src/Levelset.Cli -- check <url> --fail-below 75`.
 
+More in [docs/guide/github-action.md](docs/guide/github-action.md).
+
 ## Levelset on itself
 
 `DogfoodTests` starts the site, scans it with the real engine and Chrome, and requires a score of 100. A change that
@@ -105,7 +157,7 @@ loses points fails CI.
 
 Essentials are free and stay free: the web check, every catalog check, fix hints, JSON output, and the GitHub
 Action, which runs in your own CI, so private and localhost sites cost nothing and nothing leaves your runner.
-Only the hosted scanning of private sites is paid, because it runs on a server we pay for.
+If a hosted scanner for private sites comes, that part will be paid, because it runs on a server.
 
 ## Develop
 
@@ -117,9 +169,21 @@ dotnet test   # browser tests use a Chrome or Chromium on the machine (LEVELSET_
 Set `LEVELSET_CHROME_PATH` to use a Chrome or Chromium binary you already have, or `LEVELSET_CHROME_CHANNEL=chrome`
 for installed stable Chrome.
 
+## Docs
+
+Guides in [docs/guide](docs/guide/index.md): [quickstart](docs/guide/quickstart.md), [checks](docs/guide/checks.md),
+[configuration](docs/guide/configuration.md), [GitHub Action](docs/guide/github-action.md),
+[how it works](docs/guide/how-it-works.md), [troubleshooting](docs/guide/troubleshooting.md).
+
+Related: [Handrail](https://github.com/Egoushka/handrail) is the .NET library for exposing WebMCP tools; Levelset
+suggests it as the fix on .NET sites.
+
+## Help and feedback
+
+Found a bug or want a check: [open an issue](https://github.com/Egoushka/levelset/issues/new/choose). Questions and
+ideas: [Discussions](https://github.com/Egoushka/levelset/discussions).
+
 ## License
 
 Source-available under [FSL-1.1-ALv2](LICENSE.md): use it, modify it, self-host it; each release becomes Apache 2.0
 two years after it ships. Contributions need a DCO sign-off, see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Related: Handrail is the .NET library for exposing WebMCP tools; Levelset suggests it as the fix on .NET sites.
