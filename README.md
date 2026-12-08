@@ -7,6 +7,8 @@ Levelset checks the things agents run into: WebMCP tools, MCP servers, x402 paym
 it comes from and a copy-paste fix. The checker reads descriptors only: it never runs a tool, submits a form or
 sends a payment.
 
+Docs: <https://hrabovskyi.online/projects/levelset/docs/>
+
 ## Use it
 
 Web page and API (run `dotnet run --project src/Levelset.Web`):
