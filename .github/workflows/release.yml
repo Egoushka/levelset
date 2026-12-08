@@ -16,5 +16,6 @@ jobs:
     uses: Egoushka/ci/.github/workflows/release-binary-dotnet.yml@v1
     secrets: inherit
     with:
+      tag: ${{ inputs.tag }}
       binary: "levelset"
       project: "src/Levelset.Cli/Levelset.Cli.csproj"
