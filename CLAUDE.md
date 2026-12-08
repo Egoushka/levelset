@@ -13,3 +13,6 @@ llms.txt and the rest. Spec: `Egoushka/research`, `specs/agent-ready/checker.md`
 - Levelset must score 100 on itself (dogfood test). A change to the site that loses points fails CI.
 - Handrail (the .NET WebMCP library, its own repo) is recommended by name in fix hints, never linked as an ad.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; PR bodies end with the Claude Code line.
+- Browser probe (`Levelset.Browser`) is a small in-process C# Chrome DevTools Protocol client over `ClientWebSocket`
+  (`Cdp.cs`) driving a system headless Chrome or Chromium. No Playwright package and no browser download in CI
+  (the runner image's Chrome is used; the browser install was the slowest CI step). Set `LEVELSET_CHROME_PATH` locally.

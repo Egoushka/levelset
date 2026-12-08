@@ -42,7 +42,7 @@ internal static class Cli
                 return Fail("the url must be an absolute http or https address");
 
             using var fetcher = new GuardedFetcher(new FetcherOptions { AllowPrivate = !o.PublicOnly });
-            var scanner = new Scanner(fetcher, o.NoBrowser ? null : new PlaywrightBrowserProbe());
+            var scanner = new Scanner(fetcher, o.NoBrowser ? null : new CdpBrowserProbe());
             var report = await scanner.ScanAsync(url, new ScanOptions
             {
                 AllowPrivate = !o.PublicOnly,

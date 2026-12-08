@@ -109,8 +109,7 @@ Only the hosted scanning of private sites is paid, because it runs on a server w
 
 ```
 dotnet build
-pwsh tests/Levelset.Tests/bin/Debug/net10.0/playwright.ps1 install chromium   # once, for the browser tests
-dotnet test
+dotnet test   # browser tests use a Chrome or Chromium on the machine (LEVELSET_CHROME_PATH to point at one)
 ```
 
 Set `LEVELSET_CHROME_PATH` to use a Chrome or Chromium binary you already have, or `LEVELSET_CHROME_CHANNEL=chrome`

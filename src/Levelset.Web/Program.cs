@@ -26,7 +26,7 @@ namespace Levelset.Web
             {
                 AllowPrivate = sp.GetRequiredService<IConfiguration>().GetValue("Levelset:AllowPrivate", false),
             }));
-            builder.Services.AddSingleton<IBrowserProbe>(_ => new PlaywrightBrowserProbe());
+            builder.Services.AddSingleton<IBrowserProbe>(_ => new CdpBrowserProbe());
             builder.Services.AddSingleton(sp => new Scanner(sp.GetRequiredService<IFetcher>(), sp.GetRequiredService<IBrowserProbe>()));
             builder.Services.AddSingleton<CheckService>();
             var app = builder.Build();
