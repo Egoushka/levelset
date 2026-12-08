@@ -10,8 +10,7 @@
 
 Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding.
 
-**Status: no release yet.** There is no tag, package or hosted instance; you build it from source, and the GitHub
-Action runs from `main`.
+**Status: early.** Install with the script below; there is no hosted instance, and the GitHub Action runs from `main`.
 
 Levelset checks the things agents run into: WebMCP tools, MCP servers, x402 payment challenges, `llms.txt`,
 `robots.txt`, markdown negotiation and basic hygiene. Every finding carries an ID, a severity, a link to the spec
@@ -25,6 +24,25 @@ sends a payment.
 
 <sub>Two real runs of the CLI from <code>main</code>: example.com without the browser check, then hrabovskyi.online
 with Chromium, whose WebMCP tools are scored too. Each line under the score is a fix and the points it adds.</sub>
+
+## Install
+
+```
+curl -fsSL https://github.com/Egoushka/levelset/releases/latest/download/install.sh | sh
+```
+
+The script picks the archive for your OS and CPU from the latest release, checks its sha256 and puts `levelset` in
+`~/.local/bin` (`INSTALL_DIR` changes that, `VERSION=v0.1.0` pins a release).
+
+First run:
+
+```
+levelset check https://example.com --no-browser
+levelset --version
+```
+
+Something wrong? `levelset doctor` prints a redacted report (version, platform, which settings are set, checks) to
+paste into an issue. It sends nothing anywhere.
 
 ## Quickstart
 
