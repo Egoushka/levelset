@@ -8,6 +8,8 @@ internal static class Cli
 {
     private const string Usage = """
         levelset check <url> [options]
+        levelset doctor         print a redacted, paste-able report for a bug report (sends nothing)
+        levelset --version
 
           --fail-below <n>        fail when the score is under n (default 0)
           --fail-on-drop <n>      fail when the score fell more than n points against the baseline
@@ -29,6 +31,16 @@ internal static class Cli
 
     public static async Task<int> RunAsync(string[] args)
     {
+        if (args is ["--version"] or ["version"])
+        {
+            Console.WriteLine("levelset " + Doctor.Version());
+            return 0;
+        }
+
+        if (args is ["doctor"])
+            return Doctor.Run(Environment.GetEnvironmentVariable,
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Directory.GetCurrentDirectory(), Console.Out);
+
         if (args.Length < 2 || args[0] != "check" || args.Contains("--help"))
         {
             Console.Error.WriteLine(Usage);

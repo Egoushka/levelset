@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.1.0</Version>
     <Authors>Yehor Hrabovskyi</Authors>
     <Copyright>Yehor Hrabovskyi</Copyright>
     <PackageLicenseExpression>FSL-1.1-ALv2</PackageLicenseExpression>
