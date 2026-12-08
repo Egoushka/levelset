@@ -1,0 +1,14 @@
+$ out/levelset check https://example.com --no-browser --format text
+Levelset 86/100 grade B: passed
+  +2.9 DISC-001 llms.txt exists and is well formed
+  +2.9 DISC-010 robots.txt present and deliberate about AI agents
+  +2.9 DISC-020 Markdown negotiation
+  +2.9 DISC-021 Sitemap referenced and reachable
+  +2.9 DISC-041 Structured data (JSON-LD)
+$ out/levelset check https://hrabovskyi.online/ --format text
+Levelset 92/100 grade A: passed
+  +1.5 DISC-001 llms.txt exists and is well formed
+  +1.5 DISC-020 Markdown negotiation
+  +1.4 WM-013 Every property has a description
+  +1.4 WM-014 Tools that return data declare an outputSchema
+  +1.4 WM-022 readOnlyHint does not contradict the name

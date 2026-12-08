@@ -44,7 +44,7 @@ When the CLI runs inside GitHub Actions it also writes `score`, `grade` and `pas
 
 ## GitHub Action inputs
 
-Set under `with:` for `Egoushka/levelset@v1`. See [GitHub Action](github-action.md) for use.
+Set under `with:` for `Egoushka/levelset@main`. See [GitHub Action](github-action.md) for use.
 
 | Input | Default | Meaning |
 |---|---|---|
