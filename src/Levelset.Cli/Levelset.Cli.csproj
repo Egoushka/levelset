@@ -5,6 +5,8 @@
     <RootNamespace>Levelset.Cli</RootNamespace>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>levelset</ToolCommandName>
+    <!-- a release binary runs on machines without libicu; without this it aborts at startup there -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Levelset.Core\Levelset.Core.csproj" />
