@@ -148,7 +148,7 @@ internal sealed partial class ChromeProcess : IDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             // derive: Chrome prints its DevTools URL within moments of start; a launch with none is hung
-    timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
             while (true)
             {
                 var line = await process.StandardError.ReadLineAsync(timeout.Token)
