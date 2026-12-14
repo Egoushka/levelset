@@ -6,6 +6,8 @@ llms.txt and the rest. Spec: `Egoushka/research`, `specs/agent-ready/checker.md`
 ## Rules
 
 - .NET 10. Build with `dotnet build`, test with `dotnet test`. No time or effort estimates anywhere (docs, code, PRs).
+
+Dev builds skip the Roslyn analyzers when `DOTNET_FAST_COMPILE=1` (the devbox `dotnet` shim sets it outside CI); `DOTNET_FAST_COMPILE=0 dotnet build` runs them locally. CI always runs them.
 - The checker never executes a tool, submits a form or pays. It reads descriptors and challenges only.
 - Fetching other people's URLs goes through `GuardedFetcher` (SSRF guard: public addresses only, checked per
   connection, so redirects are covered). Do not add a second HTTP path.
