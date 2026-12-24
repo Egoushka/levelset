@@ -17,4 +17,4 @@ cmd = "out/levelset check https://example.com --no-browser --format text"
 cmd = "out/levelset check https://hrabovskyi.online/ --format text"
 
 [quickstart]
-image = "mcr.microsoft.com/dotnet/sdk:11.0"
+image = "mcr.microsoft.com/dotnet/sdk:10.0"
