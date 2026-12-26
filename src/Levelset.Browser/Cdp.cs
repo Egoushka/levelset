@@ -111,6 +111,28 @@ internal sealed partial class ChromeProcess : IDisposable
         @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
     ];
 
+    // Where Playwright keeps a browser inside one "chromium-N" or "chromium_headless_shell-N" folder.
+    private static readonly (string Prefix, string[] Binaries)[] PlaywrightBuilds =
+    [
+        ("chromium_headless_shell-",
+        [
+            "chrome-headless-shell-linux64/chrome-headless-shell",
+            "chrome-headless-shell-mac-arm64/chrome-headless-shell",
+            "chrome-headless-shell-mac-x64/chrome-headless-shell",
+            "chrome-headless-shell-win64/chrome-headless-shell.exe",
+        ]),
+        ("chromium-",
+        [
+            "chrome-linux64/chrome",
+            "chrome-linux/chrome",
+            "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+            "chrome-win64/chrome.exe",
+        ]),
+    ];
+
+    internal const string NotFound = "No Chrome or Chromium found; install one, or set LEVELSET_CHROME_PATH to a browser binary "
+        + "or PLAYWRIGHT_BROWSERS_PATH to a Playwright browser folder.";
+
     private readonly Process _process;
     private readonly string _profile;
 
@@ -125,8 +147,7 @@ internal sealed partial class ChromeProcess : IDisposable
 
     public static async Task<ChromeProcess> LaunchAsync(BrowserOptions options, CancellationToken ct)
     {
-        var exe = Find(options) ?? throw new InvalidOperationException(
-            "No Chrome or Chromium found; install one or set LEVELSET_CHROME_PATH.");
+        var exe = Find(options) ?? throw new InvalidOperationException(NotFound);
         var profile = Directory.CreateTempSubdirectory("levelset-chrome-").FullName;
         var psi = new ProcessStartInfo(exe)
         {
@@ -172,7 +193,7 @@ internal sealed partial class ChromeProcess : IDisposable
     {
         if (!string.IsNullOrWhiteSpace(o.ExecutablePath)) return o.ExecutablePath;
         var names = o.Channel == "chrome" ? PathNames.Where(n => n.StartsWith("google-chrome") || n.StartsWith("chrome")) : PathNames;
-        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        var dirs = (o.Env("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         foreach (var name in names)
             foreach (var dir in dirs)
             {
@@ -180,7 +201,42 @@ internal sealed partial class ChromeProcess : IDisposable
                 if (File.Exists(f)) return f;
             }
 
-        return KnownFiles.FirstOrDefault(File.Exists);
+        return (o.KnownFiles ?? KnownFiles).FirstOrDefault(File.Exists) ?? FindInPlaywright(o.Env, dirs);
+    }
+
+    /// <summary>The newest browser Playwright downloaded, headless shell first: in PLAYWRIGHT_BROWSERS_PATH, in its
+    /// default caches, or in an "ms-playwright" folder beside a PATH folder (a tools prefix with bin next to it).</summary>
+    private static string? FindInPlaywright(Func<string, string?> env, string[] pathDirs)
+    {
+        var roots = new List<string>();
+        void Add(string? parent, params string[] parts)
+        {
+            if (!string.IsNullOrWhiteSpace(parent)) roots.Add(Path.Combine([parent, .. parts]));
+        }
+
+        Add(env("PLAYWRIGHT_BROWSERS_PATH"));
+        Add(env("HOME"), ".cache", "ms-playwright");
+        Add(env("HOME"), "Library", "Caches", "ms-playwright");
+        Add(env("LOCALAPPDATA"), "ms-playwright");
+        foreach (var dir in pathDirs) Add(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(dir)), "ms-playwright");
+
+        foreach (var (prefix, binaries) in PlaywrightBuilds)
+            foreach (var root in roots.Where(Directory.Exists))
+                foreach (var build in Revisions(root, prefix))
+                    if (binaries.Select(b => Path.Combine(build, b)).FirstOrDefault(File.Exists) is { } found)
+                        return found;
+        return null;
+    }
+
+    private static IEnumerable<string> Revisions(string root, string prefix)
+    {
+        try
+        {
+            return Directory.GetDirectories(root, prefix + "*")
+                .Select(d => (Dir: d, Ok: int.TryParse(Path.GetFileName(d)[prefix.Length..], out var n), Number: n))
+                .Where(d => d.Ok).OrderByDescending(d => d.Number).Select(d => d.Dir).ToArray();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
     public void Dispose() => Kill(_process, _profile);

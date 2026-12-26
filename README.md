@@ -181,7 +181,7 @@ If a hosted scanner for private sites comes, that part will be paid, because it 
 
 ```
 dotnet build
-dotnet test   # browser tests use a Chrome or Chromium on the machine (LEVELSET_CHROME_PATH to point at one)
+dotnet test   # browser tests find a Chrome or Chromium on the machine (LEVELSET_CHROME_PATH to point at one)
 ```
 
 Set `LEVELSET_CHROME_PATH` to use a Chrome or Chromium binary you already have, or `LEVELSET_CHROME_CHANNEL=chrome`

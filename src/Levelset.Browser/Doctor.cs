@@ -14,7 +14,7 @@ public static partial class Doctor
 {
     /// <summary>The settings Levelset reads. Only their names and whether they are set are printed, never a value.</summary>
     public static readonly string[] SettingNames =
-        ["LEVELSET_CHROME_PATH", "LEVELSET_CHROME_CHANNEL", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"];
+        ["LEVELSET_CHROME_PATH", "LEVELSET_CHROME_CHANNEL", "PLAYWRIGHT_BROWSERS_PATH", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"];
 
     public static string Version() =>
         (Assembly.GetEntryAssembly() ?? typeof(Doctor).Assembly).GetCustomAttribute<AssemblyInformationalVersionAttribute>()
@@ -62,7 +62,7 @@ public static partial class Doctor
 
     private static IEnumerable<(string Name, bool Ok, string Line)> Checks(Func<string, string?> env, string cwd)
     {
-        var options = new BrowserOptions { ExecutablePath = env("LEVELSET_CHROME_PATH"), Channel = env("LEVELSET_CHROME_CHANNEL") };
+        var options = new BrowserOptions { ExecutablePath = env("LEVELSET_CHROME_PATH"), Channel = env("LEVELSET_CHROME_CHANNEL"), Env = env };
         var chrome = ChromeProcess.Find(options);
         if (chrome is null)
             yield return ("browser", true, "no Chrome or Chromium found; the WebMCP browser check is skipped (use --no-browser, or set LEVELSET_CHROME_PATH)");
