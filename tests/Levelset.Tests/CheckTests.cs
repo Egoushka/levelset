@@ -263,7 +263,7 @@ public class CheckTests
     [InlineData("10.1.2.3", false)]
     [InlineData("192.168.0.9", false)]
     [InlineData("172.20.0.1", false)]
-    [InlineData("100.64.0.4", false)]
+    [InlineData("100.101.102.101", false)]
     [InlineData("169.254.169.254", false)]
     [InlineData("::1", false)]
     [InlineData("fe80::1", false)]
