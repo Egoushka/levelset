@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Levelset.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="recorder.js;collect.js" />
   </ItemGroup>
 </Project>

@@ -7,7 +7,8 @@ namespace Levelset.Browser;
 
 public sealed class BrowserOptions
 {
-    /// <summary>A Chrome or Chromium binary; defaults to LEVELSET_CHROME_PATH, else the first one found on PATH or in its usual install folder.</summary>
+    /// <summary>A Chrome or Chromium binary; defaults to LEVELSET_CHROME_PATH, else the first one found on PATH, in its usual
+    /// install folder or among the browsers Playwright downloaded.</summary>
     public string? ExecutablePath { get; init; } = Environment.GetEnvironmentVariable("LEVELSET_CHROME_PATH");
 
     /// <summary>"chrome" prefers the installed stable Chrome; defaults to LEVELSET_CHROME_CHANNEL.</summary>
@@ -15,6 +16,10 @@ public sealed class BrowserOptions
 
     public int PageBudgetSeconds { get; init; } = 15;
     public int SettleMilliseconds { get; init; } = 3000;
+
+    // What the lookup reads from the machine; tests replace both to get a machine with and without a browser.
+    internal Func<string, string?> Env { get; init; } = Environment.GetEnvironmentVariable;
+    internal string[]? KnownFiles { get; init; }
 }
 
 /// <summary>

@@ -69,9 +69,10 @@ Outputs: `score`, `grade`, `agent-report`.
 | Variable | Meaning |
 |---|---|
 | `LEVELSET_CHROME_PATH` | Path to the Chrome or Chromium binary to use for the WebMCP check. |
+| `PLAYWRIGHT_BROWSERS_PATH` | Folder of browsers downloaded by Playwright, used when no installed browser is found. |
 | `LEVELSET_CHROME_CHANNEL` | Set to `chrome` to prefer an installed stable Google Chrome. The Action sets it from its `browser` input. |
 
-With neither set, Levelset looks for `google-chrome-stable`, `google-chrome`, `chromium`, `chromium-browser`, `chrome`, `chrome.exe` or `msedge` on `PATH`, then in the usual install folders on macOS and Windows. It never downloads a browser.
+With neither set, Levelset looks for `google-chrome-stable`, `google-chrome`, `chromium`, `chromium-browser`, `chrome`, `chrome.exe` or `msedge` on `PATH`, then in the usual install folders on macOS and Windows, then for the newest browser Playwright already downloaded (in `PLAYWRIGHT_BROWSERS_PATH`, its default cache folders, or an `ms-playwright` folder beside a `PATH` folder). It never downloads a browser. When it finds none, the report says which variable to set.
 
 ## Web server settings
 
