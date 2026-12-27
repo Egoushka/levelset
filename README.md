@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banner-dark.svg">
-  <img alt="levelset: Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding." src=".github/readme/banner-light.svg" width="100%">
+  <source media="(max-width: 600px)" srcset=".github/readme/welcome-phone.svg">
+  <img alt="levelset: a spirit level laid on example.com. It reads 86 out of 100 and lists what is missing, each with its fix." src=".github/readme/welcome.svg" width="100%">
 </picture>
 
 <p>
@@ -8,7 +8,7 @@
   <a href="LICENSE.md"><img alt="Licence: FSL-1.1-ALv2" src="https://img.shields.io/badge/licence-FSL--1.1--ALv2-5f5a51"></a>
 </p>
 
-Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding.
+Score how ready a website is for AI agents, with a fix for every finding and a build that fails only when it gets worse.
 
 **Status: early.** [v0.1.1](https://github.com/Egoushka/levelset/releases) is out: a CLI, a web service you run
 yourself and a GitHub Action. There is no hosted instance.
