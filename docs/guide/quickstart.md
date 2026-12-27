@@ -5,7 +5,7 @@ order: 2
 section: Get started
 ---
 
-Levelset has no release package yet. You either call a hosted instance or build it from source. The source route needs the .NET SDK.
+You can install the released binary with the script in the [README](../../README.md#or-install-the-released-binary), or build from source. There is no hosted instance. This guide takes the source route, which needs the .NET SDK.
 
 ## Prerequisites
 

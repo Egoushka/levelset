@@ -31,6 +31,18 @@ A category with nothing to check has no score (`null` in the report) and its wei
 
 Each finding also carries `gain`: the points the total would rise if that check passed. The `fixes` list ranks failing checks by gain, then severity, then ID. The agent format adds one combined prompt for the top 10 fixes.
 
+## Where to get the fixes
+
+| Where | How |
+|---|---|
+| API | `GET /api/v1/check?url=...&format=agent` |
+| MCP | `check_site` with `{"url": "...", "format": "agent"}` |
+| CLI | `levelset check <url> --format agent`; JSON is the default when stdout is piped, `--agent <file>` writes it |
+| Action | output `agent-report` is the file path; the pull request comment lists points per new finding and a prompt for them |
+| Badge | `GET /badge.svg?url=...` returns an SVG with the grade; link it to `/?url=...` |
+
+Spec and acceptance checks: [agent-output.md](../specs/agent-output.md).
+
 ## How WebMCP tools are found
 
 Levelset loads the page in headless Chrome and injects a recorder before any page script runs. If the browser has no `document.modelContext`, the recorder supplies one that only records descriptors, so detection does not depend on how far Chrome has rolled the feature out. It waits for the page to load and settle, reads what was registered, and closes the browser. It never calls a tool, clicks, types or submits.
@@ -52,4 +64,4 @@ A test starts the Levelset site, scans it with the real engine and Chrome, and r
 
 ## What stays free
 
-The web check, every catalog check, fix hints, JSON output and the GitHub Action are free. Only hosted scanning of private sites is paid, because it runs on a server the project pays for.
+The web check, every catalog check, fix hints, JSON output and the GitHub Action are free. A hosted scanner for private sites does not exist; if it comes, it will be paid, because it runs on a server the project pays for.

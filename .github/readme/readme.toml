@@ -1,6 +1,7 @@
-# README system (Egoushka/ci readme-kit): the banner, the promise line and the demo are drawn from this file.
+# README system (Egoushka/ci readme-kit): the welcome picture's text, the promise line and the demo come from this file.
 name = "levelset"
-promise = "Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding."
+promise = "Score how ready a website is for AI agents, with a fix for every finding and a build that fails only when it gets worse."
+welcome = "levelset: a spirit level laid on example.com. It reads 86 out of 100 and lists what is missing, each with its fix."
 kind = "tool"
 tags = ["C# / .NET 10", "CLI", "GitHub Action", "HTTP API", "MCP server"]
 

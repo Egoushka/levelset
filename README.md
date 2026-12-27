@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banner-dark.svg">
-  <img alt="levelset: Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding." src=".github/readme/banner-light.svg" width="100%">
+  <source media="(max-width: 600px)" srcset=".github/readme/welcome-phone.svg">
+  <img alt="levelset: a spirit level laid on example.com. It reads 86 out of 100 and lists what is missing, each with its fix." src=".github/readme/welcome.svg" width="100%">
 </picture>
 
 <p>
@@ -8,14 +8,15 @@
   <a href="LICENSE.md"><img alt="Licence: FSL-1.1-ALv2" src="https://img.shields.io/badge/licence-FSL--1.1--ALv2-5f5a51"></a>
 </p>
 
-Score a site out of 100 for how ready it is for AI agents (WebMCP, MCP, x402, llms.txt), with a fix for every finding.
+Score how ready a website is for AI agents, with a fix for every finding and a build that fails only when it gets worse.
 
-**Status: early.** Install with the script below; there is no hosted instance, and the GitHub Action runs from `main`.
+**Status: early.** [v0.1.1](https://github.com/Egoushka/levelset/releases) is out: a CLI, a web service you run
+yourself and a GitHub Action. There is no hosted instance.
 
-Levelset checks the things agents run into: WebMCP tools, MCP servers, x402 payment challenges, `llms.txt`,
-`robots.txt`, markdown negotiation and basic hygiene. Every finding carries an ID, a severity, a link to the spec
-it comes from and a copy-paste fix. The checker reads descriptors only: it never runs a tool, submits a form or
-sends a payment.
+An agent does not look at your page the way a person does. It reads the tools the page registers (WebMCP, a draft way
+for a web page to offer functions to an agent), your MCP server (Model Context Protocol, the same idea over HTTP),
+your x402 payment challenge (x402 is payment over HTTP status 402), `llms.txt` and `robots.txt`. Levelset reads the
+same things and tells you what is wrong, with a fix.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/demo-dark.svg">
@@ -25,24 +26,98 @@ sends a payment.
 <sub>Two real runs of the CLI from <code>main</code>: example.com without the browser check, then hrabovskyi.online
 with Chromium, whose WebMCP tools are scored too. Each line under the score is a fix and the points it adds.</sub>
 
-## Install
+## See what an agent can do to your site
 
+- **Catch a delete tool that carries no warning.** Levelset reads the tools your page registers in a real browser and
+  the tools your MCP server lists, and fails the run when a destructive one carries no warning. Try it on
+  [examples/unsafe-notes](examples/unsafe-notes/notes.py), a small app built to fail
+  ([below](#worked-example-a-notes-app-that-lets-an-agent-delete)).
+- **Hand the fixes to your coding agent.** `--agent fixes.json` writes one prompt per failing check, with the target,
+  the change and how to tell it is done. In one test on 10 throwaway fixture sites, an agent given only the combined
+  prompt closed 45 of 55 errors and warnings; the static fixtures could not fix the ten markdown negotiation findings
+  ([method and result](docs/p02-fix-prompt-test.md)).
+- **Stop new problems without fixing the old ones first.** Commit a baseline and CI fails only on findings that were
+  not there before. The check runs inside your runner, so a site on `localhost` works and nothing leaves your CI.
+- **Read a paid endpoint without paying.** `--paid-path /api/report` reads the 402 challenge and checks its amount,
+  asset and network; `--facilitator` asks the payment processor whether it supports the pair
+  ([x402 checks](docs/guide/checks.md#x402)).
+- **Let an agent check a site itself.** Run the web service and agents get an MCP tool, `check_site`, next to a JSON
+  API and an SVG badge with the grade.
+
+## Worked example: a notes app that lets an agent delete
+
+[examples/unsafe-notes](examples/unsafe-notes/notes.py) is one Python file with no dependencies. Its page and its MCP
+server both offer `delete_note` without saying that it destroys data. Run these in the cloned repo after the
+[Quickstart](#quickstart) build, with Python 3 and Chrome or Chromium on the machine (`LEVELSET_CHROME_PATH` points at
+one if it is not found). The tools are only read, so no note is ever touched.
+
+```bash
+python3 examples/unsafe-notes/notes.py &
+out/levelset check http://127.0.0.1:8750/ --mcp http://127.0.0.1:8750/mcp --format text
 ```
-curl -fsSL https://github.com/Egoushka/levelset/releases/latest/download/install.sh | sh
+
+```text
+Levelset 88/100 grade B: failed
+  2 new error-level finding(s): MCP-020 tool:delete_note, WM-020 tool:delete_note
+  +2.8 MCP-020 An open server exposes no destructive-looking tool
+  +1.2 DISC-001 llms.txt exists and is well formed
+  +1.2 DISC-010 robots.txt present and deliberate about AI agents
+  +1.2 DISC-020 Markdown negotiation
+  +1.2 DISC-021 Sitemap referenced and reachable
 ```
 
-The script picks the archive for your OS and CPU from the latest release, checks its sha256 and puts `levelset` in
-`~/.local/bin` (`INSTALL_DIR` changes that, `VERSION=v0.1.0` pins a release).
+The exit code is 1. `--fixed` serves the same app with `consequentialHint` on the page tool, `destructiveHint: true` on
+the MCP tool and a refusal for requests from a foreign origin. Scan it and keep the result as the baseline:
 
-First run:
-
+```bash
+kill %1; sleep 1
+python3 examples/unsafe-notes/notes.py --fixed &
+out/levelset check http://127.0.0.1:8750/ --mcp http://127.0.0.1:8750/mcp --format text --update-baseline
 ```
-levelset check https://example.com --no-browser
-levelset --version
+
+```text
+Baseline written to levelset-baseline.json: score 93
 ```
 
-Something wrong? `levelset doctor` prints a redacted report (version, platform, which settings are set, checks) to
-paste into an issue. It sends nothing anywhere.
+Now let the mistake back in. The same scan against the first version fails on the two findings that are new:
+
+```bash
+kill %1; sleep 1
+python3 examples/unsafe-notes/notes.py &
+out/levelset check http://127.0.0.1:8750/ --mcp http://127.0.0.1:8750/mcp --format text --agent fixes.json
+```
+
+```text
+  2 new error-level finding(s): MCP-020 tool:delete_note, WM-020 tool:delete_note
+```
+
+`fixes.json` ranks what to do first. This is `.fixes[0].prompt`, ready to paste into a coding agent:
+
+```text
+Fix MCP-020 (An open server exposes no destructive-looking tool) for http://127.0.0.1:8750/.
+- tool:delete_note: looks destructive, the server is unauthenticated and destructiveHint is not set
+What to do: Require authentication for tools that delete, pay or send, or mark them destructiveHint: true so clients ask first.
+Reference: https://modelcontextprotocol.io/specification/2025-06-18
+Done when `levelset check http://127.0.0.1:8750/` no longer reports MCP-020.
+```
+
+Pass your `--mcp` address again when you verify: the prompt's last line leaves it out. Stop the app with `kill %1`.
+
+### The same gate on every pull request
+
+```yaml
+- uses: Egoushka/levelset@v0.1.1
+  with:
+    url: http://127.0.0.1:5080/
+    start-command: dotnet run --project src/MySite --urls http://127.0.0.1:5080
+    fail-below: 75          # absolute floor
+    fail-on-drop: 3         # points lost against the baseline
+    fail-on: error          # a new finding at this level fails (error, warning, none)
+    baseline: levelset-baseline.json
+```
+
+Commit the baseline once. On pull requests the Action posts one comment with the new and fixed findings (it needs
+`pull-requests: write`). [GitHub Action guide](docs/guide/github-action.md).
 
 ## Quickstart
 
@@ -55,143 +130,75 @@ out/levelset check https://example.com --no-browser --format text
 ```
 
 Drop `--no-browser` to add the WebMCP check: it needs a Chrome or Chromium on the machine
-(`LEVELSET_CHROME_PATH` points at one). Without `--format text`, piped output is the agent JSON described below.
+(`LEVELSET_CHROME_PATH` points at one). Without `--format text`, piped output is JSON for an agent.
+
+### Or install the released binary
+
+No .NET needed:
+
+```text
+curl -fsSL https://github.com/Egoushka/levelset/releases/latest/download/install.sh | sh
+levelset check https://example.com --no-browser
+```
+
+The script picks the archive for your OS and CPU, checks its sha256 and puts `levelset` in `~/.local/bin`
+(`INSTALL_DIR` changes that, `VERSION=v0.1.1` pins a release). `levelset doctor` prints a redacted report to paste into
+an issue; it sends nothing anywhere.
 
 ### Web page, API and MCP server
 
 `dotnet run --project src/Levelset.Web` serves the check page and these endpoints:
 
 ```text
-GET /api/v1/check?url=https://example.com      # JSON, schema levelset/v1
+GET /api/v1/check?url=https://example.com      # full JSON report; &format=agent for ranked fixes
+GET /badge.svg?url=https://example.com         # grade badge
 POST /mcp                                      # MCP, tool check_site(url)
 ```
 
+This service refuses local and private addresses. The CLI and the Action accept them.
+
 ## What it does
 
-- **Scores five categories.** WebMCP, MCP, x402, discovery and hygiene, each out of 100, weighted into one total
-  ([How it scores](#how-it-scores)).
-- **Gives a fix per finding.** A copy-paste snippet, the spec it comes from, the points it adds, and a prompt a coding
-  agent can apply ([Fixes an agent can apply](#fixes-an-agent-can-apply)).
-- **Runs where your site is.** A CLI, a web page with an API and an MCP tool, and a GitHub Action that gates a pull
-  request on a score or on new findings against a baseline.
+1. Fetches the page, its discovery files and, when there is one, the MCP server and the 402 challenge, all through one
+   fetcher that limits response size and time.
+2. Loads the page in headless Chrome with a recorder injected before any page script, and reads which WebMCP tools
+   get registered ([how it works](docs/guide/how-it-works.md)).
+3. Scores five categories: WebMCP, MCP, x402, discovery and hygiene, each out of 100, weighted into one total and a
+   grade from A to F. A category with nothing to check gives its weight to the others.
+4. Gives every finding an ID, a severity, a link to the spec it comes from, a fix and the points the fix adds
+   ([all checks](docs/guide/checks.md)).
+
+Levelset scores 100 on its own site, and a test fails CI if a change loses a point.
 
 ## What it does not do
 
-- It never runs a tool, submits a form or sends a payment: it reads descriptors only.
-- It does not sign in: it has no cookie or header option, so a page behind a login is scored as an anonymous agent
+- It never runs a tool, submits a form or sends a payment: it reads descriptors only. So it cannot tell you whether a
+  tool works, or whether a tool marked safe is safe.
+- It does not sign in: there is no cookie or header option, so a page behind a login is scored as an anonymous agent
   sees it.
+- It judges some things by name. A noun that looks like a verb (`get_post`, `find_order`) can be flagged as a write
+  ([#22](https://github.com/Egoushka/levelset/issues/22)).
+- The WebMCP checks follow a draft spec, so each costs at most 3 points.
 - It is not hosted anywhere today: no public instance, no account.
 
-## The report
+## Where it is going
 
-`GET /api/v1/check` and `--json <file>` return:
-
-```json
-{ "schema": "levelset/v1", "url": "...", "score": 78, "grade": "B",
-  "categories": { "webmcp": 82, "mcp": null, "x402": null, "discovery": 70, "hygiene": 95 },
-  "findings": [ { "id": "WM-020", "severity": "error", "target": "tool:delete_note", "message": "...",
-                  "fix": { "text": "...", "snippet": "...", "dotnet": "..." }, "spec": "https://..." } ],
-  "passed": ["DISC-001"], "browser": { "mode": "shim", "chrome": "..." }, "durationMs": 7400 }
-```
-
-## How it scores
-
-Each category starts at 100. A failing check costs once, whatever the number of tools it hit: an error 12, a
-warning 4, info 0; a check backed by a draft or vendor spec costs at most 3 (all WebMCP checks are draft). The total
-is the weighted mean of the categories that apply: WebMCP 30, MCP 20, x402 15 (only when the site has a paid
-surface), Discovery 25, Hygiene 10. A category with nothing to check has no score and its weight goes to the rest.
-
-## Fixes an agent can apply
-
-Every finding carries `gain`, the points of the total that fixing its check adds, and `fix.prompt`, an instruction a
-coding agent can apply (the site, the check, where it failed, the fix, a snippet, the spec and a done condition). The
-report also has `fixes`: one entry per failing check, ranked by gain, with a prompt each.
-
-The agent format is the same data, smaller: grade, decision (`passed` is false when any error-level finding exists),
-each category with its grade and weight, the ranked fixes and one prompt covering the top ten.
-
-| Where | How |
-|---|---|
-| API | `GET /api/v1/check?url=...&format=agent` |
-| MCP | `check_site` with `{"url": "...", "format": "agent"}` |
-| CLI | `levelset check <url> --format agent`; JSON is the default when stdout is piped, `--agent <file>` writes it |
-| Action | output `agent-report` is the file path; the PR comment lists points per new finding and a prompt for them |
-| Badge | `GET /badge.svg?url=...` returns an SVG with the grade; link it to `/?url=...` |
-
-Spec and acceptance checks: [docs/specs/agent-output.md](docs/specs/agent-output.md).
-
-## Checks
-
-| Category | IDs |
-|---|---|
-| WebMCP (browser) | WM-001 tools found, WM-002 `document.modelContext`, WM-010 name, description, execute, WM-011 input schema, WM-012 description quality, WM-013 property descriptions, WM-014 output schema, WM-020 state-changing tool marked consequential, WM-021 auto-submitting form, WM-022 read-only contradiction, WM-023 untrusted content hint, WM-030 more than 40 tools, WM-033 late registration |
-| MCP | MCP-001 discovery, MCP-002 initialize, MCP-003 card matches tools, MCP-010 tools/list, MCP-011 descriptions, MCP-012 annotations, MCP-013 payload size, MCP-020 destructive tool on an open server, MCP-021 foreign Origin, MCP-030 OAuth metadata |
-| x402 | X4-001 paid surface, X4-010 PaymentRequired v2, X4-011 accepts entries, X4-012 price sanity, X4-013 known asset, X4-020 facilitator supports the pair, X4-021 resource description, X4-030 testnet |
-| Discovery | DISC-001 llms.txt, DISC-002 llms-full.txt, DISC-003 llms-txt link, DISC-010 robots.txt, DISC-011 Content Signals, DISC-020 markdown negotiation, DISC-021 sitemap, DISC-030 API catalog, DISC-031 agent card, DISC-040 server-rendered content, DISC-041 JSON-LD |
-| Hygiene | HYG-001 HTTPS and mixed content, HYG-002 bot challenge, HYG-004 response time |
-
-WebMCP detection loads the page in headless Chrome with a recorder injected before any page script. If the browser
-has no `document.modelContext`, the recorder supplies one that only records descriptors, so detection does not
-depend on Chrome's rollout stage. It never calls a tool and never submits a form.
-
-## Safe fetching
-
-Every request goes through one fetcher that resolves the name itself, refuses loopback, private, link-local and
-tailnet addresses on every connection (so redirects are covered), caps bodies at 5 MB and time at 15 seconds. The
-browser blocks the same addresses and downloads. The hosted service refuses local targets; run the Action for those.
-
-## GitHub Action
-
-Runs the engine inside your runner, so private and localhost sites are free and nothing leaves your CI. No account
-and no token. There is no release tag yet, so the Action runs from `main`; pin a commit SHA if you want it to hold
-still.
-
-
-```yaml
-- uses: Egoushka/levelset@main
-  with:
-    url: http://127.0.0.1:5080/
-    start-command: dotnet run --project src/MySite --urls http://127.0.0.1:5080
-    fail-below: 75          # absolute floor
-    fail-on-drop: 3         # points lost against the baseline
-    fail-on: error          # a new finding at this level fails (error, warning, none)
-    baseline: levelset-baseline.json
-```
-
-Create the baseline once with `update-baseline: true` (or `levelset check <url> --update-baseline`) and commit the
-file. After that only new findings fail the run; findings already in the baseline do not. On pull requests the Action
-posts one comment with the new and fixed findings (it needs `pull-requests: write`; without it the result stays in the
-job summary). The WebMCP check uses the Chrome on the runner; set `browser: none` to skip it. The same thing runs
-locally as `dotnet run --project src/Levelset.Cli -- check <url> --fail-below 75`.
-
-More in [docs/guide/github-action.md](docs/guide/github-action.md).
-
-## Levelset on itself
-
-`DogfoodTests` starts the site, scans it with the real engine and Chrome, and requires a score of 100. A change that
-loses points fails CI.
-
-## Free and paid
-
-Essentials are free and stay free: the web check, every catalog check, fix hints, JSON output, and the GitHub
-Action, which runs in your own CI, so private and localhost sites cost nothing and nothing leaves your runner.
-If a hosted scanner for private sites comes, that part will be paid, because it runs on a server.
-
-## Develop
-
-```
-dotnet build
-dotnet test   # browser tests find a Chrome or Chromium on the machine (LEVELSET_CHROME_PATH to point at one)
-```
-
-Set `LEVELSET_CHROME_PATH` to use a Chrome or Chromium binary you already have, or `LEVELSET_CHROME_CHANNEL=chrome`
-for installed stable Chrome.
+| Direction | State | Source |
+|---|---|---|
+| Gate a pull request with a baseline, and hand the findings to a coding agent | Works today | [Action guide](docs/guide/github-action.md) |
+| Stop flagging `get_post` and similar names as writes | Planned | [#22](https://github.com/Egoushka/levelset/issues/22) |
+| A clearer WM-022 fix: mark the tool consequential, not only drop the read-only hint | Planned | [fix prompt test, follow-ups](docs/p02-fix-prompt-test.md#follow-ups) |
+| Test the markdown negotiation fix prompt on a server that can negotiate | Planned | [fix prompt test, follow-ups](docs/p02-fix-prompt-test.md#follow-ups) |
+| A hosted scanner for private sites; it would be paid, the checks stay free | Idea | [what stays free](docs/guide/how-it-works.md#what-stays-free) |
 
 ## Docs
 
 Guides in [docs/guide](docs/guide/index.md): [quickstart](docs/guide/quickstart.md), [checks](docs/guide/checks.md),
 [configuration](docs/guide/configuration.md), [GitHub Action](docs/guide/github-action.md),
 [how it works](docs/guide/how-it-works.md), [troubleshooting](docs/guide/troubleshooting.md).
+
+To work on Levelset: `dotnet build` and `dotnet test` (browser tests need Chrome or Chromium), see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 Related: [Handrail](https://github.com/Egoushka/handrail) is the .NET library for exposing WebMCP tools; Levelset
 suggests it as the fix on .NET sites.
